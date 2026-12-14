@@ -33,11 +33,11 @@ All E2E functional checks (`run_e2e.py`), backend disconnect/reconnect (`test_re
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | `A1` | Header uptime increments & survives reset | `up2 > up1` and `up3 >= up2` | `02:51 -> 02:53 -> 02:53` | PASS | Live Playwright DOM check |
 | `A2` | Header QNX/QEMU/SCHED labels match backend | `QNX 8.0 · QEMU LIVE` & `SCHED_FIFO 55` | `QNX 8.0 · QEMU LIVE \| SCHED_FIFO 55` | PASS | Live DOM check |
-| `B1` | Canvas renders non-blank and HiDPI sharp | `w > 0, h > 0, nonZero > 100` | `w=713, h=599, nonZero=5280` | PASS | [B_canvas_nominal.png](tests/e2e/artifacts/B_canvas_nominal.png) |
+| `B1` | Canvas renders non-blank and HiDPI sharp | `w > 0, h > 0, nonZero > 100` | `w=713, h=599, nonZero=5280` | PASS | Canvas bitmap screenshot (`run_e2e.py`) |
 | `B2` | Canvas sharp on resize without JS errors | Dimensions adapt cleanly | `713x599 -> 627x420`, 0 JS errors | PASS | Live DOM check |
 | `B3` | Click canvas sets target & arm moves | Target & tip move toward click | Target `(165.4,130.0)->(28.9,-97.7)`, tip `(167.8,125.1)->(39.0,-94.7)` | PASS | Live telemetry check |
 | `B4` | Auto-Patrol OFF stops, survives reload, ON resumes | Stopped, `aria-checked=false` after reload, then moves | `stopped=True, after_reload=false, resumed=True` | PASS | Live telemetry + reload |
-| `B5` | Tissue Boundary ON enforces clearance, OFF disables | ON enforces clearance; OFF shows `CLEAR` | ON `mode=3 prox=12.0` \| OFF `mode=0 ui=14.1 mm` | PASS | [B_tissue_enforced.png](tests/e2e/artifacts/B_tissue_enforced.png) |
+| `B5` | Tissue Boundary ON enforces clearance, OFF disables | ON enforces clearance; OFF shows `CLEAR` | ON `mode=3 prox=12.0` \| OFF `mode=0 ui=14.1 mm` | PASS | Playwright screenshot (`run_e2e.py`) |
 | `B6` | HUD bar fill matches numeric value & threshold color | `riskW == riskTxt` and green != red | Low: `3%` / `width: 3%` (`rgb(61, 183, 122)`); High: `90%` / `width: 90%` (`rgb(229, 72, 77)`), force `6.28 N` (`100%`) | PASS | Live computed style check |
 | `C1` | KPI ordering, denominators, formatting, no `NaN` | `p50 <= p99 <= max`, `missed <= cycles`, exact `%` | `p50=622`, `p99=5533`, `max=21673`, `missed=1/1261 (0.1%)`, `ov=25.1%`, `ipc=4.0 / cyc (5,044 total messages)` | PASS | Live SSE + KPI DOM check |
 | `C2` | Reset stats zeroes `total_cycles` & histogram consistently | `hist_sum == total_cycles`, `missed <= cycles`, near 0 after reset | `total_cycles=47`, `hist_sum=47`, `missed=0`, `ipc_msg_count=188` | PASS | Live SSE check |
@@ -46,7 +46,7 @@ All E2E functional checks (`run_e2e.py`), backend disconnect/reconnect (`test_re
 | `E1` | Process table 4 rows match real QNX `pidin` PIDs | 4 rows & all PIDs present in QNX `pidin` | `ssh_rc=0, match=True`, PIDs `290837, 290839, 290840, 290841` | PASS | Live QNX SSH `pidin` |
 | `F1` | `SCHED_FIFO` toggle x3 verified on QNX target | `55f <-> 10o` on QNX `pidin` & UI | All 3 toggles switched `290840` thread 2 `10o <-> 55f` in QNX `pidin` | PASS | Live QNX SSH `pidin` |
 | `F2` | AI CPU Storm toggle x3 & clean state after reload | `ai_cycles_us` rises/drops; reload `false` | Run1 `319->14282->180`, Run2 `180->8997->267`, Run3 `267->14284->156`, `reload=false` | PASS | Live SSE + reload check |
-| `F3` | `SIGKILL /dev/sr_force` x3 respawns `sensor_rm` cleanly | New PID, `respawns+1`, `reflex_core` PID unchanged, returns `NOMINAL` | Run1 `290837->1196034 (21026us)`, Run2 `->1200146 (24895us)`, Run3 `->1204226 (30529us)` | PASS | [F3_kill_sensor.png](tests/e2e/artifacts/F3_kill_sensor.png) |
+| `F3` | `SIGKILL /dev/sr_force` x3 respawns `sensor_rm` cleanly | New PID, `respawns+1`, `reflex_core` PID unchanged, returns `NOMINAL` | Run1 `290837->1196034 (21026us)`, Run2 `->1200146 (24895us)`, Run3 `->1204226 (30529us)` | PASS | Live QNX PID + Playwright screenshot (`run_e2e.py`) |
 | `F4` | `SIGKILL ai_planner` x3 respawns with `reflex_core` intact | New PID, `reflex_core` intact, delta shown | Run1 `290841->1208338 (resp 0->1)`, Run2 `->1220626 (1->2)`, Run3 `->1220628 (2->3)` | PASS | Live SSE + UI check |
 | `F5` | Force Spike (6.0 N) x3 engages override & clears | `force > 4.5`, `mode=3->0`, banner shows & clears | Run1 `6.25N mode=3->0`, Run2 `6.28N mode=3->0`, Run3 `6.29N mode=3->0`, all banners showed & cleared | PASS | Live SSE + UI banner |
 | `F6` | Reset stats x3 zeroes counters/charts, preserves PIDs/uptime | Counters & histogram zeroed (`hist==cycles`), PIDs & uptime preserved | Run1 `3501->36 hist=36 ov=0 missed=0`, Run2 `40->37 hist=37`, Run3 `37->40 hist=40`, `pids_same=True` | PASS | Live SSE + KPI check |
@@ -58,7 +58,7 @@ All E2E functional checks (`run_e2e.py`), backend disconnect/reconnect (`test_re
 | `H4` | Keyboard focus ring + Space/Enter toggle | Visible `solid 2px` outline & toggles state | `outline='solid 2px'`, `true->false->true` | PASS | Keyboard navigation test |
 | `GLOBAL` | Zero console errors & zero HTTP 4xx/5xx across session | 0 errors | `console_errors=[]`, `failed_reqs=[]` | PASS | Playwright listener |
 | `RECONNECT` | Backend kill & restart auto-reconnect (`test_reconnect.py`) | Shows disconnected state, then auto-reconnects SSE | `QNX 8.0 · QEMU LIVE` -> `BRIDGE · RECONNECTING` (`chip offline`) -> `QNX 8.0 · QEMU LIVE` | PASS | Isolated port 3011 test |
-| `SOAK_5MIN` | 5-minute stability soak (`soak_5min.py`, `305 s`) | Charts update at end, `heap_delta <= 50 MB`, bounded DOM, 0 errors | `heap_delta_mb=0.0` (`9.54 MB`), `dom_delta=30` (capped at `276`), `updating_at_end=True`, `console_errors=[]` | PASS | [soak_results.json](tests/e2e/artifacts/soak_results.json), [soak_5min_end.png](tests/e2e/artifacts/soak_5min_end.png) |
+| `SOAK_5MIN` | 5-minute stability soak (`soak_5min.py`, `305 s`) | Charts update at end, `heap_delta <= 50 MB`, bounded DOM, 0 errors | `heap_delta_mb=0.0` (`9.54 MB`), `dom_delta=30` (capped at `276`), `updating_at_end=True`, `console_errors=[]` | PASS | 305 s Playwright soak (`npm run test:soak`) |
 
 **Summary:** `run_e2e.py` **26/26 PASS (0 FAIL, 0 INCONCLUSIVE)**, `test_reconnect.py` **PASS**, `soak_5min.py` **PASS**.
 

@@ -18,3 +18,8 @@ host/.env
 .DS_Store
 Thumbs.db
 .vscode/*.log
+
+# Test artifacts, Python cache & local demo recordings
+tests/e2e/artifacts/
+__pycache__/
+*.mp4
