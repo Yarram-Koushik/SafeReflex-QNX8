@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SafeReflex — Real-Time Split-Brain Robotic Safety Monitor</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header (56px) -->
+    <header class="topbar">
+      <div class="brand">
+        <svg class="brand-logo" width="28" height="28" viewBox="0 0 28 28" aria-hidden="true">
+          <rect x="1.5" y="1.5" width="25" height="25" rx="6" fill="#0F1318" stroke="#1E252E" stroke-width="1.5"/>
+          <path d="M7 19.5L13.5 9.5L19.5 16L22 12" fill="none" stroke="#4C9AFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+          <circle cx="13.5" cy="9.5" r="2" fill="#E8ECF1"/>
+          <circle cx="22" cy="12" r="2" fill="#3DB77A"/>
+        </svg>
+        <div class="brand-text">
+          <h1>SafeReflex</h1>
+          <span class="sub">Split-Brain Surgical Safety Monitor</span>
+        </div>
+      </div>
+
+      <div class="status-cluster">
+        <!-- Single primary system-state indicator (dot carries state colour) -->
+        <div class="state-pill state-nominal" id="safetyPill" role="status" aria-live="polite">
+          <span class="state-dot" aria-hidden="true"></span>
+          <span class="state-label">NOMINAL</span>
+        </div>
+
+        <!-- Neutral outline chips (only dot coloured) -->
+        <div class="chip" id="connPill">
+          <span class="dot" aria-hidden="true"></span>
+          <span id="connText">QNX 8.0 · CONNECTING</span>
+        </div>
+        <div class="chip" id="schedPill">
+          <span class="dot dot-ok" aria-hidden="true"></span>
+          <span id="schedText">SCHED_FIFO 55</span>
+        </div>
+        <div class="uptime-box">
+          <span class="uptime-label">Uptime</span>
+          <span class="mono" id="uptimeVal">00:00</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- Thesis & Emulation Honesty Strip -->
+    <div class="context-strip">
+      <p class="thesis">The AI planner may crash or stall. The QNX reflex core still enforces force and tissue limits.</p>
+      <p class="honesty-note">QEMU emulation: absolute jitter is non-hardware — compare <code>SCHED_FIFO</code> vs <code>SCHED_OTHER</code> under Storm.</p>
+    </div>
+
+    <!-- Main Two-Column Stage -->
+    <main class="main-grid">
+      <!-- Left Column: CAD Engineering Drawing Digital Twin -->
+      <section class="card workspace-card">
+        <div class="card-header">
+          <div class="card-title-group">
+            <h2>2-DOF Surgical Digital Twin</h2>
+            <p class="hint"><code>/dev/sr_force</code> &amp; <code>/dev/sr_servo</code> · click workspace to target</p>
+          </div>
+          <div class="switch-group">
+            <button type="button" class="switch-btn" id="btnPatrol" role="switch" aria-checked="true" aria-label="Toggle auto-patrol trajectory">
+              <span class="switch-label">Auto-Patrol</span>
+              <span class="switch-track" aria-hidden="true"><span class="switch-thumb"></span></span>
+            </button>
+            <button type="button" class="switch-btn" id="btnObstacle" role="switch" aria-checked="true" aria-label="Toggle delicate tissue boundary">
+              <span class="switch-label">Tissue Boundary</span>
+              <span class="switch-track" aria-hidden="true"><span class="switch-thumb"></span></span>
+            </button>
+          </div>
+        </div>
+
+        <div class="canvas-wrap" id="armWrap">
+          <!-- Full-width top override banner (shown only while safety_mode != 0) -->
+          <div class="override-banner" id="overrideBanner" hidden role="alert">
+            <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8.98 1.56a1.1 1.1 0 0 0-1.96 0L1.14 12.82A1.1 1.1 0 0 0 2.12 14.4h11.76a1.1 1.1 0 0 0 .98-1.58L8.98 1.56zM8.6 10.6H7.4V6.2h1.2v4.4zm0 2.1H7.4v-1.2h1.2v1.2z"/></svg>
+            <span id="overrideBannerText">SAFETY OVERRIDE ACTIVE</span>
+          </div>
+
+          <canvas id="armCanvas"></canvas>
+
+          <!-- Bottom-left slim 1-row HUD -->
+          <div class="hud-overlay">
+            <div class="hud-metric">
+              <div class="hud-top">
+                <span class="label">Tip force</span>
+                <span class="val mono" id="forceVal">0.00 N</span>
+              </div>
+              <div class="bar-track" title="Force limit: 4.50 N">
+                <div class="bar-fill" id="forceBar"></div>
+                <div class="bar-marker" style="left: 75%;" aria-hidden="true"></div>
+              </div>
+              <span class="hud-sub">Limit 4.50 N</span>
+            </div>
+
+            <div class="hud-metric">
+              <div class="hud-top">
+                <span class="label">Proximity</span>
+                <span class="val mono" id="proxVal">-- mm</span>
+              </div>
+              <div class="bar-track" title="Minimum clearance: 10.0 mm">
+                <div class="bar-fill" id="proxBar"></div>
+                <div class="bar-marker" style="left: 80%;" aria-hidden="true"></div>
+              </div>
+              <span class="hud-sub">Min 10 mm</span>
+            </div>
+
+            <div class="hud-metric">
+              <div class="hud-top">
+                <span class="label">AI risk</span>
+                <span class="val mono" id="riskVal">0%</span>
+              </div>
+              <div class="bar-track">
+                <div class="bar-fill" id="riskBar"></div>
+              </div>
+              <span class="hud-sub">Crit &gt; 75%</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right Column: KPIs, Charts, Process Matrix, Audit Trail -->
+      <section class="right-col">
+        <div class="kpi-grid">
+          <div class="kpi">
+            <span class="kpi-label">p50 wake jitter</span>
+            <span class="kpi-val mono" id="kpiP50">-- µs</span>
+            <span class="kpi-sub">budget 2,500 µs</span>
+          </div>
+          <div class="kpi">
+            <span class="kpi-label">p99 wake jitter</span>
+            <span class="kpi-val mono" id="kpiP99">-- µs</span>
+            <span class="kpi-sub">rolling 256 samples</span>
+          </div>
+          <div class="kpi">
+            <span class="kpi-label">Max wake jitter</span>
+            <span class="kpi-val mono" id="kpiMax">-- µs</span>
+            <span class="kpi-sub">peak since reset</span>
+          </div>
+          <div class="kpi">
+            <span class="kpi-label">Missed deadlines</span>
+            <span class="kpi-val mono" id="kpiMissed">0</span>
+            <span class="kpi-sub" id="kpiMissedSub">0 of 0 cycles (0.0%)</span>
+          </div>
+          <div class="kpi">
+            <span class="kpi-label">Safety overrides</span>
+            <span class="kpi-val mono" id="kpiOverrides">0</span>
+            <span class="kpi-sub" id="kpiOverridesSub">0.0% of cycles</span>
+          </div>
+          <div class="kpi">
+            <span class="kpi-label">IPC / cycle</span>
+            <span class="kpi-val mono" id="kpiIpc">0</span>
+            <span class="kpi-sub" id="kpiIpcSub">0 total messages</span>
+          </div>
+        </div>
+
+        <!-- Timing Charts -->
+        <div class="card charts-card">
+          <div class="card-header compact">
+            <h2>Timing Telemetry</h2>
+            <span class="badge-sub">ClockCycles()</span>
+          </div>
+          <div class="charts-split">
+            <div class="chart-box" id="histBox">
+              <div class="chart-head">
+                <span class="chart-title">Cycle jitter (µs)</span>
+                <span class="chart-legend"><i class="leg-ok"></i>≤ 2,500 µs <i class="leg-crit"></i>&gt; 2,500 µs</span>
+              </div>
+              <canvas id="histCanvas"></canvas>
+              <div class="chart-tooltip" id="histTooltip" hidden></div>
+            </div>
+            <div class="chart-box" id="waveBox">
+              <div class="chart-head">
+                <span class="chart-title">Reflex jitter (µs) &amp; AI latency (ms)</span>
+                <span class="chart-legend"><i class="leg-brand"></i>Reflex <i class="leg-neutral"></i>AI</span>
+              </div>
+              <canvas id="waveCanvas"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <!-- Microkernel Process Supervision Matrix -->
+        <div class="card procs-card">
+          <div class="card-header compact">
+            <h2>Microkernel Process Supervision</h2>
+            <span class="badge-sub">ha_guardian</span>
+          </div>
+          <div class="table-wrap">
+            <table class="proc-table">
+              <thead>
+                <tr>
+                  <th>Process</th>
+                  <th>Endpoint</th>
+                  <th class="num">PID</th>
+                  <th class="num">Prio</th>
+                  <th>Status</th>
+                  <th class="num">Respawns</th>
+                  <th class="num">Recovery</th>
+                </tr>
+              </thead>
+              <tbody id="procBody">
+                <tr><td colspan="7" class="muted">Waiting for live telemetry…</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Audit Log -->
+        <div class="card log-card">
+          <div class="card-header compact">
+            <h2>Microkernel Event Trail</h2>
+            <span class="badge-sub">IPC · Faults · Overrides</span>
+          </div>
+          <ul id="eventLog" class="event-log"></ul>
+        </div>
+      </section>
+    </main>
+
+    <!-- Bottom Full-Width 3-Step Verification Control Bar -->
+    <footer class="control-bar" aria-label="Verification Controls">
+      <div class="step-card">
+        <div class="step-head">
+          <span class="step-num">1</span>
+          <span class="step-title">RT Determinism Proof</span>
+          <span class="step-arrow" aria-hidden="true">→</span>
+        </div>
+        <div class="step-actions step-switches">
+          <button type="button" class="switch-btn switch-card" id="btnRtToggle" role="switch" aria-checked="true" aria-label="Toggle SCHED_FIFO real-time scheduling">
+            <span class="switch-label">SCHED_FIFO 55</span>
+            <span class="switch-track" aria-hidden="true"><span class="switch-thumb"></span></span>
+          </button>
+          <button type="button" class="switch-btn switch-card" id="btnStorm" role="switch" aria-checked="false" aria-label="Toggle AI CPU storm workload">
+            <span class="switch-label">AI CPU Storm</span>
+            <span class="switch-track" aria-hidden="true"><span class="switch-thumb"></span></span>
+          </button>
+        </div>
+        <div class="step-result mono" id="stepResult1">RESULT: Toggle Storm + compare SCHED_FIFO vs SCHED_OTHER</div>
+      </div>
+
+      <div class="step-card">
+        <div class="step-head">
+          <span class="step-num">2</span>
+          <span class="step-title">Microkernel Fault Isolation</span>
+          <span class="step-arrow" aria-hidden="true">→</span>
+        </div>
+        <div class="step-actions">
+          <button type="button" class="btn btn-crit-outline" id="btnKillSensor">
+            <svg class="crit-icon" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8.98 1.56a1.1 1.1 0 0 0-1.96 0L1.14 12.82A1.1 1.1 0 0 0 2.12 14.4h11.76a1.1 1.1 0 0 0 .98-1.58L8.98 1.56zM8.6 10.6H7.4V6.2h1.2v4.4zm0 2.1H7.4v-1.2h1.2v1.2z"/></svg>
+            SIGKILL /dev/sr_force
+          </button>
+          <button type="button" class="btn btn-crit-outline" id="btnKillAi">
+            <svg class="crit-icon" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8.98 1.56a1.1 1.1 0 0 0-1.96 0L1.14 12.82A1.1 1.1 0 0 0 2.12 14.4h11.76a1.1 1.1 0 0 0 .98-1.58L8.98 1.56zM8.6 10.6H7.4V6.2h1.2v4.4zm0 2.1H7.4v-1.2h1.2v1.2z"/></svg>
+            SIGKILL ai_planner
+          </button>
+        </div>
+        <div class="step-result mono" id="stepResult2">RESULT: Inject crash to measure microkernel respawn</div>
+      </div>
+
+      <div class="step-card">
+        <div class="step-head">
+          <span class="step-num">3</span>
+          <span class="step-title">Physical Safety Override</span>
+        </div>
+        <div class="step-actions">
+          <button type="button" class="btn btn-primary-outline" id="btnSpike">Force Spike (6.0 N)</button>
+          <button type="button" class="btn btn-tertiary" id="btnReset">Reset stats</button>
+        </div>
+        <div class="step-result mono" id="stepResult3">RESULT: Spike force &gt; 4.50 N to verify reflex retract</div>
+      </div>
+    </footer>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
