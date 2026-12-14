@@ -166,18 +166,6 @@ static void *rt_safety_thread(void *arg) {
         struct timespec now_ts;
         clock_gettime(CLOCK_MONOTONIC, &now_ts);
 
-        uint32_t jitter_us = 0;
-        if (prev_ts.tv_sec != 0 || prev_ts.tv_nsec != 0) {
-            int64_t dns = (int64_t)(now_ts.tv_sec - prev_ts.tv_sec) * 1000000000LL +
-                          (int64_t)(now_ts.tv_nsec - prev_ts.tv_nsec);
-            uint32_t delta_us = (dns > 0) ? (uint32_t)(dns / 1000LL) : 0u;
-            jitter_us = (delta_us > SR_LOOP_PERIOD_US)
-                            ? (delta_us - SR_LOOP_PERIOD_US)
-                            : (SR_LOOP_PERIOD_US - delta_us);
-        }
-        prev_ts = now_ts;
-        total_cycles++;
-
         /* Snapshot control state */
         pthread_mutex_lock(&g_shared.lock);
         uint32_t req_rt = g_shared.rt_requested;
@@ -196,15 +184,34 @@ static void *rt_safety_thread(void *arg) {
         pthread_mutex_unlock(&g_shared.lock);
 
         if (do_reset) {
+            total_cycles = 0;
             missed_deadlines = 0;
             safe_overrides = 0;
+            ipc_msg_count = 0;
+            pulse_count = 1;
             max_jitter_us = 0;
+            prev_ts.tv_sec = 0;
+            prev_ts.tv_nsec = 0;
             memset(hist, 0, sizeof(hist));
+            ai_alerts = 0;
             pthread_mutex_lock(&g_shared.lock);
+            g_shared.ai_alerts = 0;
             g_shared.jitter_ring_idx = 0;
             g_shared.jitter_ring_count = 0;
             pthread_mutex_unlock(&g_shared.lock);
         }
+
+        uint32_t jitter_us = 0;
+        if (prev_ts.tv_sec != 0 || prev_ts.tv_nsec != 0) {
+            int64_t dns = (int64_t)(now_ts.tv_sec - prev_ts.tv_sec) * 1000000000LL +
+                          (int64_t)(now_ts.tv_nsec - prev_ts.tv_nsec);
+            uint32_t delta_us = (dns > 0) ? (uint32_t)(dns / 1000LL) : 0u;
+            jitter_us = (delta_us > SR_LOOP_PERIOD_US)
+                            ? (delta_us - SR_LOOP_PERIOD_US)
+                            : (SR_LOOP_PERIOD_US - delta_us);
+        }
+        prev_ts = now_ts;
+        total_cycles++;
 
         /* Live A/B RT scheduling switch (updates both thread & pulse priority) */
         if (req_rt != cur_rt) {
@@ -327,10 +334,7 @@ static void *rt_safety_thread(void *arg) {
         uint32_t exec_us = sr_cycles_to_us(tick_end - tick_start);
 
         if (jitter_us > SR_JITTER_DEADLINE_US || exec_us > SR_LOOP_PERIOD_US) {
-            uint64_t skipped = (jitter_us > SR_LOOP_PERIOD_US)
-                                   ? (jitter_us / SR_LOOP_PERIOD_US)
-                                   : 1ULL;
-            missed_deadlines += skipped;
+            missed_deadlines++;
         }
         if (jitter_us > max_jitter_us) {
             max_jitter_us = jitter_us;
@@ -379,6 +383,7 @@ static void *rt_safety_thread(void *arg) {
         s->target_x = target_x;
         s->target_y = target_y;
         s->force_n = sensor_ok ? sensor.force_n : 0.0f;
+        s->extra_force_n = extra_force;
         s->proximity_mm = sensor_ok ? sensor.proximity_mm : -1.0f;
         s->obstacle_x = obs_x;
         s->obstacle_y = obs_y;

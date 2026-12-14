@@ -76,8 +76,10 @@ powershell -ExecutionPolicy Bypass -File scripts\run_qnx.ps1 -Rebuild
 ```
 This embeds all 6 binaries under `/data/safereflex/` inside the QNX 8.0 VM image (`mkqnximage --type=qemu --arch=x86_64`), starts `ha_guardian` and `telemetry_gw` on boot, and forwards ports `2222` (SSH), `7777` (telemetry), and `7778` (control).
 
-### 3. Launch the Mission-Control Cockpit
-In a second terminal:
+### 3. Launch the Stack (One Command)
+- **Windows:** run `start.bat` (or `npm start`)
+- **Linux / macOS:** run `./start.sh`
+- **Or manually in a second terminal:**
 ```bat
 node host\server.js
 ```
@@ -86,9 +88,17 @@ Open **http://127.0.0.1:3000** in your browser.
 ---
 
 ## Reproducing the 3 Core Demos
-1. **AI CPU Storm + RT Determinism Proof:** Click **`AI CPU Storm: ON`**, observe `SCHED_FIFO (Prio 55)` keep `p50`/`p99` jitter locked in microseconds. Toggle **`Mode: SCHED_OTHER (Non-RT 10)`** to watch jitter and missed deadlines spike, then switch back to **`SCHED_FIFO`**.
-2. **Microkernel Driver Crash Isolation:** Click **`SIGKILL /dev/sr_force`**. `reflex_core` immediately enters `SAFE_HOLD`, `ha_guardian` respawns `sensor_rm` with a new PID in milliseconds, and the robot resumes autonomously.
-3. **Physical Safety Override:** Click **`Force Spike (6.0 N)`** or click directly inside the tissue boundary on the canvas to watch `reflex_core` override the trajectory and execute an emergency retract.
+1. **AI CPU Storm + RT Determinism Proof:** Toggle **`AI CPU Storm`** ON and observe **`SCHED_FIFO 55`** keep `p50`/`p99` jitter locked in microseconds. Toggle **`SCHED_FIFO 55`** OFF (`SCHED_OTHER`, prio 10) to watch wake jitter and missed deadlines spike, then toggle **`SCHED_FIFO 55`** back ON.
+2. **Microkernel Driver Crash Isolation:** Click **`SIGKILL /dev/sr_force`** or **`SIGKILL ai_planner`**. `reflex_core` immediately protects motion (`SAFE HOLD`) while `ha_guardian` respawns the killed process with a new PID in milliseconds and `reflex_core` keeps its PID unchanged.
+3. **Physical Safety Override:** Click **`Force Spike (6.0 N)`** or click inside the red **`TISSUE BOUNDARY`** circle on the canvas to watch `reflex_core` trigger **`SAFETY OVERRIDE · RETRACT`** and enforce the `4.50 N` force / `10 mm` clearance limits.
+
+---
+
+## Automated Verification
+Run the full Playwright + live QNX `pidin` E2E verification suite and view results in [QA_REPORT.md](QA_REPORT.md):
+```bash
+npm run test:all
+```
 
 ---
 

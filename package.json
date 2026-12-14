@@ -1,0 +1,14 @@
+{
+  "name": "safereflex",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "start": "start.bat",
+    "bridge": "node host/server.js",
+    "test:e2e": "python tests/e2e/run_e2e.py",
+    "test:reconnect": "python tests/e2e/test_reconnect.py",
+    "test:soak": "python tests/e2e/soak_5min.py",
+    "test:all": "python tests/e2e/test_reconnect.py && python tests/e2e/run_e2e.py"
+  },
+  "license": "MIT"
+}

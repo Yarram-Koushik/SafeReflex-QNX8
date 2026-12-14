@@ -4,7 +4,8 @@
   "description": "SafeReflex QNX 8.0 Real-Time Telemetry & Fault-Injection Mission Control Cockpit",
   "main": "server.js",
   "scripts": {
-    "start": "node server.js"
+    "start": "node server.js",
+    "test:e2e": "python ../tests/e2e/run_e2e.py"
   },
   "license": "MIT"
 }

@@ -1,0 +1,210 @@
+[
+  {
+    "id": "A1",
+    "feature": "Header uptime increments and survives reset",
+    "expected": "up2 > up1 and up3 >= up2",
+    "actual": "21:00 -> 21:02 -> 21:03",
+    "status": "PASS",
+    "evidence": ""
+  },
+  {
+    "id": "A2",
+    "feature": "Header QNX/QEMU/SCHED labels match backend",
+    "expected": "QNX 8.0 \u00b7 QEMU LIVE & SCHED_FIFO 55",
+    "actual": "QNX 8.0 \u00b7 QEMU LIVE | SCHED_FIFO 55",
+    "status": "PASS",
+    "evidence": ""
+  },
+  {
+    "id": "B1",
+    "feature": "Canvas renders non-blank and HiDPI sharp",
+    "expected": "w>0, h>0, nonZero>100",
+    "actual": "{'w': 720, 'h': 629, 'nonZero': 3443}",
+    "status": "PASS",
+    "evidence": "C:\\Users\\koushik\\Desktop\\Hackathons\\QNX Hackathon\\tests\\e2e\\artifacts\\B_canvas_nominal.png"
+  },
+  {
+    "id": "B2",
+    "feature": "Canvas sharp on resize without JS errors",
+    "expected": "dimensions change cleanly",
+    "actual": "720x629 -> 634x449",
+    "status": "PASS",
+    "evidence": ""
+  },
+  {
+    "id": "B3",
+    "feature": "Click canvas sets new target and arm moves",
+    "expected": "target & tip move",
+    "actual": "target (105.0,-45.0)->(64.6,-49.3), tip (112.6,-43.1)->(64.6,-49.3)",
+    "status": "PASS",
+    "evidence": ""
+  },
+  {
+    "id": "B4",
+    "feature": "Auto-Patrol OFF stops, survives reload, ON resumes",
+    "expected": "stopped & aria-checked=false after reload, then moves",
+    "actual": "stopped=True, after_reload=false, resumed=True",
+    "status": "PASS",
+    "evidence": ""
+  },
+  {
+    "id": "B5",
+    "feature": "Tissue Boundary ON enforces clearance, OFF disables",
+    "expected": "ON enforces, OFF shows CLEAR",
+    "actual": "ON mode=0 prox=13.8 | OFF mode=0 ui=11.7 mm",
+    "status": "PASS",
+    "evidence": "C:\\Users\\koushik\\Desktop\\Hackathons\\QNX Hackathon\\tests\\e2e\\artifacts\\B_tissue_enforced.png"
+  },
+  {
+    "id": "B6",
+    "feature": "HUD bar fill matches value and threshold colours",
+    "expected": "riskW==riskTxt and green!=red",
+    "actual": "low={'riskTxt': '3%', 'riskW': '3%', 'riskBg': 'rgb(61, 183, 122)', 'forceTxt': '0.25 N', 'forceW': '4.21667%'} high={'riskTxt': '91%', 'riskW': '91%', 'riskBg': 'rgb(229, 72, 77)', 'forceTxt': '6.28 N', 'forceW': '100%'}",
+    "status": "PASS",
+    "evidence": ""
+  },
+  {
+    "id": "C1",
+    "feature": "KPI ordering, denominators, formatting, no NaN",
+    "expected": "p50<=p99<=max, missed<=cycles, exact %",
+    "actual": "p50=718 p99=1869 max=2430 missed=0/1237 (0.0%) ov=20.5% ipc=4.0 / cyc (4,948 total messages)",
+    "status": "PASS",
+    "evidence": ""
+  },
+  {
+    "id": "C2",
+    "feature": "Data consistency: Reset stats zeroes total_cycles & histogram consistently",
+    "expected": "hist_sum == total_cycles, missed <= cycles, and total_cycles near 0 after reset",
+    "actual": "after reset: total_cycles=50, hist_sum=50, missed=0, ipc_msg_count=200",
+    "status": "PASS",
+    "evidence": ""
+  },
+  {
+    "id": "D1",
+    "feature": "Histogram tooltip displays bucket range and count on hover",
+    "expected": "tooltip visible with \u00b5s/ms range",
+    "actual": "hidden=False, text='250\u2013500 \u00b5s: 7'",
+    "status": "PASS",
+    "evidence": ""
+  },
+  {
+    "id": "D2",
+    "feature": "Waveform updates/scrolls in real time",
+    "expected": "canvas image changes",
+    "actual": "changed=True",
+    "status": "PASS",
+    "evidence": ""
+  },
+  {
+    "id": "E1",
+    "feature": "Process table 4 rows match real QNX pidin PIDs",
+    "expected": "4 rows & all PIDs in QNX pidin",
+    "actual": "ssh_rc=0, match=True, rows=['sensor_rm /dev/sr_force 1712146 45 ALIVE 6 22.9ms', 'actuator_rm /dev/sr_servo 290839 46 ALIVE 0 \u2014', 'reflex_core safereflex/reflex 290840 55 ALIVE 0 \u2014', 'ai_plannerISOLATED safereflex/ai 1806356 10 ALIVE 6 7.8ms']",
+    "status": "PASS",
+    "evidence": ""
+  },
+  {
+    "id": "F1",
+    "feature": "SCHED_FIFO toggle x3 verified on QNX target",
+    "expected": "55f <-> 10 on QNX & UI",
+    "actual": "run1:off=True(290840   1 data/safereflex/reflex_core   15f RECEIVE          0                     \n  290840   2 data/safereflex/reflex_core   10o RECEIVE          1),on=True(290840   1 data/safereflex/reflex_core   12f RECEIVE          1                     \n  290840   2 data/safereflex/reflex_core   55f RECEIVE          1) | run2:off=True(290840   1 data/safereflex/reflex_core   10f RECEIVE          1                     \n  290840   2 data/safereflex/reflex_core   10o RECEIVE          0),on=True(290840   1 data/safereflex/reflex_core   10f RECEIVE          1                     \n  290840   2 data/safereflex/reflex_core   55f RECEIVE          1) | run3:off=True(290840   1 data/safereflex/reflex_core   10f RECEIVE          1                     \n  290840   2 data/safereflex/reflex_core   10o RECEIVE          0),on=True(290840   1 data/safereflex/reflex_core   10f RECEIVE          1                     \n  290840   2 data/safereflex/reflex_core   55f RECEIVE          0)",
+    "status": "PASS",
+    "evidence": ""
+  },
+  {
+    "id": "F2",
+    "feature": "AI CPU Storm toggle x3 & clean state after reload",
+    "expected": "ai_cycles_us rises/drops, reload=false",
+    "actual": "run1:ai_us 184->10199->321 | run2:ai_us 321->12227->790 | run3:ai_us 790->14305->176 | reload=false",
+    "status": "PASS",
+    "evidence": ""
+  },
+  {
+    "id": "F3",
+    "feature": "SIGKILL /dev/sr_force x3 respawns sensor_rm cleanly",
+    "expected": "new PID, resp+1, reflex unchanged, NOMINAL",
+    "actual": "run1:pid 1712146->2207746,resp 6->7,rec=32075us | run2:pid 2207746->2211858,resp 7->8,rec=28914us | run3:pid 2211858->2215938,resp 8->9,rec=27801us",
+    "status": "PASS",
+    "evidence": "C:\\Users\\koushik\\Desktop\\Hackathons\\QNX Hackathon\\tests\\e2e\\artifacts\\F3_kill_sensor.png"
+  },
+  {
+    "id": "F4",
+    "feature": "SIGKILL ai_planner x3 respawns with reflex_core intact",
+    "expected": "new PID, reflex unchanged, delta shown",
+    "actual": "run1:pid 1806356->2220050,resp 6->7 | run2:pid 2220050->2224148,resp 7->8 | run3:pid 2224148->2228242,resp 8->9",
+    "status": "PASS",
+    "evidence": ""
+  },
+  {
+    "id": "F5",
+    "feature": "Force Spike (6.0 N) x3 engages override & clears",
+    "expected": "force>4.5, mode=3->0, banner shows & clears",
+    "actual": "run1:force=6.27N,mode=3->0,banner=True->True | run2:force=6.26N,mode=3->0,banner=True->True | run3:force=6.25N,mode=3->0,banner=True->True",
+    "status": "PASS",
+    "evidence": ""
+  },
+  {
+    "id": "F6",
+    "feature": "Reset stats x3 zeroes counters/charts, preserves uptime/PIDs",
+    "expected": "all counters/hist zeroed & hist==cycles, PIDs & uptime preserved",
+    "actual": "run1:cycles 3239->41,hist=41,ov=0,missed=0,pids_same=True | run2:cycles 41->40,hist=40,ov=0,missed=0,pids_same=True | run3:cycles 40->36,hist=36,ov=0,missed=0,pids_same=True",
+    "status": "PASS",
+    "evidence": ""
+  },
+  {
+    "id": "F7",
+    "feature": "Rapid double-clicks cause no deadlocks or crashes",
+    "expected": "telemetry still advancing, 0 console errors",
+    "actual": "seq=121, rt=0, storm=1",
+    "status": "PASS",
+    "evidence": ""
+  },
+  {
+    "id": "G1",
+    "feature": "RT Determinism Proof honesty check (3x SCHED_FIFO vs 3x SCHED_OTHER)",
+    "expected": "Consistent clear separation across 3 runs each & missed <= cycles",
+    "actual": "FIFO_avg(p50=1318,miss=10.0) runs=[{'p50': 587, 'p99': 2061, 'max': 2250, 'missed': 0, 'cycles': 350}, {'p50': 1552, 'p99': 9080, 'max': 9408, 'missed': 16, 'cycles': 612}, {'p50': 1815, 'p99': 9094, 'max': 9405, 'missed': 14, 'cycles': 615}] | OTHER_avg(p50=29753,miss=83.7) runs=[{'p50': 29094, 'p99': 69986, 'max': 69986, 'missed': 84, 'cycles': 84}, {'p50': 30618, 'p99': 47624, 'max': 47624, 'missed': 84, 'cycles': 84}, {'p50': 29546, 'p99': 52144, 'max': 52144, 'missed': 83, 'cycles': 83}]",
+    "status": "PASS",
+    "evidence": ""
+  },
+  {
+    "id": "H1",
+    "feature": "Reload mid-override preserves active override state",
+    "expected": "banner visible after reload",
+    "actual": "banner_visible=True",
+    "status": "PASS",
+    "evidence": ""
+  },
+  {
+    "id": "H2",
+    "feature": "Two tabs stay synchronized with zero state corruption",
+    "expected": "both tabs show aria-checked=true",
+    "actual": "tab1=true, tab2=true, seq=549",
+    "status": "PASS",
+    "evidence": ""
+  },
+  {
+    "id": "H3",
+    "feature": "Viewports 1920x900, 1440x760, 1280x720 fit with zero scroll",
+    "expected": "scrollH<=innerH & scrollW<=innerW",
+    "actual": "1920x900:{'sh': 900, 'ih': 900, 'sw': 1920, 'iw': 1920, 'cb': 900} | 1440x760:{'sh': 760, 'ih': 760, 'sw': 1440, 'iw': 1440, 'cb': 760} | 1280x720:{'sh': 720, 'ih': 720, 'sw': 1280, 'iw': 1280, 'cb': 720}",
+    "status": "PASS",
+    "evidence": ""
+  },
+  {
+    "id": "H4",
+    "feature": "Keyboard focus ring + Space/Enter toggle",
+    "expected": "solid 2px outline and state toggles",
+    "actual": "outline='solid 2px', true->false->true",
+    "status": "PASS",
+    "evidence": ""
+  },
+  {
+    "id": "GLOBAL",
+    "feature": "Zero browser console errors and zero HTTP 4xx/5xx responses",
+    "expected": "0 errors",
+    "actual": "console_errors=[], failed_reqs=[]",
+    "status": "PASS",
+    "evidence": ""
+  }
+]

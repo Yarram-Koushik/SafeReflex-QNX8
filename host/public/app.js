@@ -61,7 +61,6 @@ let prevMode = -1;
 let prevPids = {};
 let prevRespawns = {};
 let recoveryTimestamps = {};
-let spikeActive = false;
 
 let fifoJitterSample = null;
 let otherJitterSample = null;
@@ -117,21 +116,22 @@ async function postCmd(payload) {
   }
 }
 
-// Scale-to-fit engineering projection: entire 220 mm reach arc centered with zero cropping
+// Scale-to-fit engineering projection focused on the active surgical workspace
 function getArmTransform(w, h) {
   const padL = 48;
   const padR = 24;
-  const padT = 56; // Room for top override banner + X-axis mm ticks
-  const padB = 82; // Room for bottom-left HUD + bottom-right 50 mm scale bar
+  const padT = 46; // Room for top override banner + X-axis mm ticks
+  const padB = 72; // Room for bottom-left HUD + bottom-right 50 mm scale bar
 
   const availW = Math.max(180, w - padL - padR);
   const availH = Math.max(160, h - padT - padB);
 
-  // World reach spans x: [-30, +225] (255 mm), y: [-220, +220] (440 mm)
-  const scale = Math.min(availW / 258, availH / 444);
-  const worldCenterX = 96; // (-30 + 222) / 2
+  // Surgical workspace spans x: [-24, +224] (248 mm), y: [-124, +134] (258 mm)
+  const scale = Math.min(availW / 248, availH / 258);
+  const worldCenterX = 100;
+  const worldCenterY = 5;
   const originX = Math.round(padL + availW / 2 - worldCenterX * scale);
-  const originY = Math.round(padT + availH / 2);
+  const originY = Math.round(padT + availH / 2 + worldCenterY * scale);
   return { originX, originY, scale, padL, padR, padT, padB };
 }
 
@@ -175,24 +175,30 @@ btnStorm.addEventListener('click', () => {
   addLog(next ? 'AI CPU Storm started (4 SCHED_OTHER threads)' : 'AI CPU Storm stopped', next ? 'warn' : 'ok');
 });
 
+let lastKillAt = 0;
 btnKillSensor.addEventListener('click', () => {
+  const now = Date.now();
+  if (now - lastKillAt < 250) return;
+  lastKillAt = now;
   preKillJitter = state ? state.last_jitter_us : 0;
   postCmd({ action: 'crash', target: 'sensor_rm' });
   addLog('Injected SIGKILL -> /dev/sr_force (sensor_rm)', 'crit');
 });
 
 btnKillAi.addEventListener('click', () => {
+  const now = Date.now();
+  if (now - lastKillAt < 250) return;
+  lastKillAt = now;
   preKillJitter = state ? state.last_jitter_us : 0;
   postCmd({ action: 'crash', target: 'ai_planner' });
   addLog('Injected SIGKILL -> ai_planner', 'warn');
 });
 
 btnSpike.addEventListener('click', () => {
-  spikeActive = !spikeActive;
-  postCmd({ action: 'spike', force: spikeActive ? 6.0 : 0.0 });
-  btnSpike.textContent = spikeActive ? 'Clear Force Spike' : 'Force Spike (6.0 N)';
-  btnSpike.classList.toggle('active', spikeActive);
-  addLog(spikeActive ? 'Injected 6.0 N force spike' : 'Cleared force spike', spikeActive ? 'warn' : 'ok');
+  const active = !!(state && state.extra_force_n > 0.1);
+  const nextForce = active ? 0.0 : 6.0;
+  postCmd({ action: 'spike', force: nextForce });
+  addLog(!active ? 'Injected 6.0 N force spike' : 'Cleared force spike', !active ? 'warn' : 'ok');
 });
 
 btnReset.addEventListener('click', () => {
@@ -202,6 +208,9 @@ btnReset.addEventListener('click', () => {
   fifoJitterSample = null;
   otherJitterSample = null;
   stepResult1.textContent = 'RESULT: Toggle Storm + compare SCHED_FIFO vs SCHED_OTHER';
+  stepResult3.textContent = 'RESULT: Spike force > 4.50 N to verify reflex retract';
+  drawHistogram(new Array(12).fill(0));
+  drawWaveform();
   addLog('Reset jitter & deadline counters');
 });
 
@@ -266,7 +275,7 @@ function drawArm(t) {
   for (let gx = xStart; gx <= xEnd; gx += 10) {
     const [cx] = worldToCanvas(gx, 0, tf);
     const major = (gx % 50 === 0);
-    armCtx.strokeStyle = major ? '#1B232D' : '#12171E';
+    armCtx.strokeStyle = major ? '#18202B' : '#10151D';
     armCtx.beginPath();
     armCtx.moveTo(Math.round(cx) + 0.5, tf.padT);
     armCtx.lineTo(Math.round(cx) + 0.5, h - 12);
@@ -275,7 +284,7 @@ function drawArm(t) {
   for (let gy = yStart; gy <= yEnd; gy += 10) {
     const [, cy] = worldToCanvas(0, gy, tf);
     const major = (gy % 50 === 0);
-    armCtx.strokeStyle = major ? '#1B232D' : '#12171E';
+    armCtx.strokeStyle = major ? '#18202B' : '#10151D';
     armCtx.beginPath();
     armCtx.moveTo(tf.padL, Math.round(cy) + 0.5);
     armCtx.lineTo(w - tf.padR, Math.round(cy) + 0.5);
@@ -332,7 +341,13 @@ function drawArm(t) {
   armCtx.textBaseline = 'bottom';
   armCtx.fillText('50 mm', (sbLeft + sbRight) / 2, sbY - 5);
 
-  // Full uncropped reachable workspace arc (R_MAX = 220 mm)
+  // Clip workspace geometry neatly inside the engineering plot area
+  armCtx.save();
+  armCtx.beginPath();
+  armCtx.rect(tf.padL, tf.padT, w - tf.padL - tf.padR, h - tf.padT - 12);
+  armCtx.clip();
+
+  // Reachable workspace boundary arc (R_MAX = 220 mm)
   const reachPx = (ARM_R_MAX - 10) * tf.scale;
   armCtx.strokeStyle = '#2B3543';
   armCtx.lineWidth = 1.25;
@@ -345,19 +360,20 @@ function drawArm(t) {
   // Base pedestal at left-centre
   armCtx.fillStyle = '#151A22';
   armCtx.strokeStyle = '#313B49';
-  armCtx.lineWidth = 1.25;
+  armCtx.lineWidth = 1.5;
   armCtx.beginPath();
-  armCtx.roundRect(bx - 18, by - 22, 22, 44, 4);
+  armCtx.roundRect(bx - 24, by - 30, 30, 60, 5);
   armCtx.fill();
   armCtx.stroke();
-  for (const dy of [-14, 14]) {
+  for (const dy of [-20, 20]) {
     armCtx.fillStyle = '#7B8794';
     armCtx.beginPath();
-    armCtx.arc(bx - 11, by + dy, 2, 0, Math.PI * 2);
+    armCtx.arc(bx - 15, by + dy, 2.5, 0, Math.PI * 2);
     armCtx.fill();
   }
 
   if (!t) {
+    armCtx.restore();
     armCtx.restore();
     return;
   }
@@ -437,7 +453,112 @@ function drawArm(t) {
     armCtx.textBaseline = 'bottom';
     armCtx.fillText(labelText, elbowX + dir * 4, elbowY - 4);
 
-    // CAD Proximity dimension line between tip and tissue circle edge
+    // Defer proximity dimension line & label until after arm links so text is never occluded
+  }
+
+  // Subtle motion trail
+  if (trail.length > 1) {
+    for (let i = 1; i < trail.length; i++) {
+      const alpha = (i / trail.length) * 0.35;
+      armCtx.strokeStyle = `rgba(76, 154, 255, ${alpha.toFixed(3)})`;
+      armCtx.lineWidth = 1.25;
+      armCtx.beginPath();
+      armCtx.moveTo(trail[i - 1][0], trail[i - 1][1]);
+      armCtx.lineTo(trail[i][0], trail[i][1]);
+      armCtx.stroke();
+    }
+  }
+
+  // Tapered steel links (#C9D1DB, dark outline) + Stitch clinical blue kinematic centerline
+  drawTaperedLink(armCtx, bx, by, ex, ey, 11, 8, '#C9D1DB', '#5B6675');
+  drawTaperedLink(armCtx, ex, ey, tipX, tipY, 8, 5.5, '#C9D1DB', '#5B6675');
+
+  armCtx.save();
+  armCtx.strokeStyle = 'rgba(76, 154, 255, 0.72)';
+  armCtx.lineWidth = 1.5;
+  armCtx.setLineDash([6, 4]);
+  armCtx.beginPath();
+  armCtx.moveTo(bx, by);
+  armCtx.lineTo(ex, ey);
+  armCtx.stroke();
+  armCtx.setLineDash([]);
+  armCtx.beginPath();
+  armCtx.moveTo(ex, ey);
+  armCtx.lineTo(tipX, tipY);
+  armCtx.stroke();
+  armCtx.restore();
+
+  // Joints as ring + dot + live J1/J2 angle callouts
+  for (const [jx, jy, r] of [[bx, by, 12], [ex, ey, 9.5]]) {
+    armCtx.fillStyle = '#090C10';
+    armCtx.strokeStyle = '#4C9AFF';
+    armCtx.lineWidth = 2;
+    armCtx.beginPath();
+    armCtx.arc(jx, jy, r, 0, Math.PI * 2);
+    armCtx.fill();
+    armCtx.stroke();
+
+    armCtx.fillStyle = '#A7C8FF';
+    armCtx.beginPath();
+    armCtx.arc(jx, jy, 3.8, 0, Math.PI * 2);
+    armCtx.fill();
+  }
+
+  const j1Deg = ((t.theta1 || 0) * 180 / Math.PI).toFixed(1);
+  const j2Deg = ((t.theta2 || 0) * 180 / Math.PI).toFixed(1);
+  armCtx.font = '500 12px "IBM Plex Mono", monospace';
+  armCtx.fillStyle = '#9AA5B4';
+  armCtx.textAlign = 'center';
+  armCtx.textBaseline = 'bottom';
+  armCtx.fillText(`J1 ${j1Deg}°`, bx - 10, by - 34);
+  armCtx.textBaseline = ey > by ? 'top' : 'bottom';
+  armCtx.fillText(`J2 ${j2Deg}°`, ex, ey + (ey > by ? 15 : -15));
+
+  // Target crosshair (24px) + thin dashed line to tip
+  armCtx.strokeStyle = 'rgba(154, 165, 177, 0.45)';
+  armCtx.lineWidth = 1;
+  armCtx.setLineDash([3, 3]);
+  armCtx.beginPath();
+  armCtx.moveTo(tipX, tipY);
+  armCtx.lineTo(tx, ty);
+  armCtx.stroke();
+  armCtx.setLineDash([]);
+
+  armCtx.strokeStyle = '#3DB77A';
+  armCtx.lineWidth = 1.75;
+  armCtx.beginPath();
+  armCtx.arc(tx, ty, 8, 0, Math.PI * 2);
+  armCtx.moveTo(tx - 12, ty); armCtx.lineTo(tx + 12, ty);
+  armCtx.moveTo(tx, ty - 12); armCtx.lineTo(tx, ty + 12);
+  armCtx.stroke();
+
+  // 1-second ring pulse on tool tip during safety override (no floating pill)
+  const nowMs = performance.now();
+  if (nowMs < overridePulseUntil) {
+    const progress = prefersReducedMotion ? 0.5 : ((nowMs - overridePulseStart) % 1000) / 1000;
+    const ringR = 11 + progress * 20;
+    const alpha = Math.max(0.15, 1 - progress);
+    armCtx.strokeStyle = `rgba(229, 72, 77, ${alpha.toFixed(2)})`;
+    armCtx.lineWidth = 2;
+    armCtx.beginPath();
+    armCtx.arc(tipX, tipY, ringR, 0, Math.PI * 2);
+    armCtx.stroke();
+  }
+
+  // Tool tip: brand blue, red when risk > 75% or disconnected
+  const highRisk = (t.ai_risk_score || 0) > 0.75 || !t.sensor_connected;
+  armCtx.fillStyle = highRisk ? '#E5484D' : '#4C9AFF';
+  armCtx.beginPath();
+  armCtx.arc(tipX, tipY, 7.5, 0, Math.PI * 2);
+  armCtx.fill();
+  armCtx.strokeStyle = '#E8ECF1';
+  armCtx.lineWidth = 1.75;
+  armCtx.stroke();
+
+  // CAD Proximity dimension line + label drawn above links & avoids forearm side
+  if (t.obstacle_active) {
+    const [ox, oy] = worldToCanvas(t.obstacle_x, t.obstacle_y, tf);
+    const rPx = t.obstacle_r * tf.scale;
     const dx = tipX - ox;
     const dy = tipY - oy;
     const distPx = Math.hypot(dx, dy);
@@ -454,14 +575,12 @@ function drawArm(t) {
       armCtx.beginPath();
       armCtx.moveTo(edgeX, edgeY);
       armCtx.lineTo(tipX, tipY);
-      // End ticks
       armCtx.moveTo(edgeX + nx * 4, edgeY + ny * 4);
       armCtx.lineTo(edgeX - nx * 4, edgeY - ny * 4);
       armCtx.moveTo(tipX + nx * 4, tipY + ny * 4);
       armCtx.lineTo(tipX - nx * 4, tipY - ny * 4);
       armCtx.stroke();
 
-      // "min 10 mm" tick mark along dimension line
       const minPx = MIN_CLEARANCE_MM * tf.scale;
       const mx = ox + ux * (rPx + minPx);
       const my = oy + uy * (rPx + minPx);
@@ -472,23 +591,28 @@ function drawArm(t) {
       armCtx.lineTo(mx - nx * 5, my - ny * 5);
       armCtx.stroke();
 
-      // Dimension label ("13.8 mm") offset cleanly on +normal side
-      const midX = (edgeX + tipX) / 2 + nx * 20;
-      const midY = (edgeY + tipY) / 2 + ny * 20;
+      // Choose the normal side farther from the forearm segment so label stays clear
+      const midBaseX = (edgeX + tipX) / 2;
+      const midBaseY = (edgeY + tipY) / 2;
+      const posClear = distToSegment(midBaseX + nx * 22, midBaseY + ny * 22, ex, ey, tipX, tipY);
+      const negClear = distToSegment(midBaseX - nx * 22, midBaseY - ny * 22, ex, ey, tipX, tipY);
+      const sgn = posClear >= negClear ? 1 : -1;
+
+      const midX = midBaseX + sgn * nx * 22;
+      const midY = midBaseY + sgn * ny * 22;
       const dimLabel = `${t.proximity_mm.toFixed(1)} mm`;
       armCtx.font = '500 12px "IBM Plex Mono", monospace';
-      const dw = Math.ceil(armCtx.measureText(dimLabel).width) + 8;
-      armCtx.fillStyle = 'rgba(11, 14, 19, 0.92)';
+      const dw = Math.ceil(armCtx.measureText(dimLabel).width) + 10;
+      armCtx.fillStyle = 'rgba(11, 14, 19, 0.94)';
       armCtx.fillRect(midX - dw / 2, midY - 9, dw, 18);
       armCtx.fillStyle = t.proximity_mm <= MIN_CLEARANCE_MM ? '#E5484D' : '#E8ECF1';
       armCtx.textAlign = 'center';
       armCtx.textBaseline = 'middle';
       armCtx.fillText(dimLabel, midX, midY);
 
-      // "min 10" tick annotation placed on opposite (-normal) side so it never touches dimLabel
       if (distPx > rPx + minPx + 14) {
-        const txM = mx - nx * 26;
-        const tyM = my - ny * 26;
+        const txM = mx - sgn * nx * 26;
+        const tyM = my - sgn * ny * 26;
         armCtx.font = '400 12px "IBM Plex Mono", monospace';
         armCtx.fillStyle = '#9AA5B1';
         armCtx.fillText('min 10', txM, tyM);
@@ -496,79 +620,7 @@ function drawArm(t) {
     }
   }
 
-  // Subtle motion trail
-  if (trail.length > 1) {
-    for (let i = 1; i < trail.length; i++) {
-      const alpha = (i / trail.length) * 0.35;
-      armCtx.strokeStyle = `rgba(76, 154, 255, ${alpha.toFixed(3)})`;
-      armCtx.lineWidth = 1.25;
-      armCtx.beginPath();
-      armCtx.moveTo(trail[i - 1][0], trail[i - 1][1]);
-      armCtx.lineTo(trail[i][0], trail[i][1]);
-      armCtx.stroke();
-    }
-  }
-
-  // Tapered steel links (#C9D1DB, thin darker outline, no drop shadow)
-  drawTaperedLink(armCtx, bx, by, ex, ey, 7, 5.2, '#C9D1DB', '#5B6675');
-  drawTaperedLink(armCtx, ex, ey, tipX, tipY, 5.2, 3.6, '#C9D1DB', '#5B6675');
-
-  // Joints as ring + dot
-  for (const [jx, jy, r] of [[bx, by, 8.5], [ex, ey, 6.5]]) {
-    armCtx.fillStyle = '#0F1318';
-    armCtx.strokeStyle = '#C9D1DB';
-    armCtx.lineWidth = 1.75;
-    armCtx.beginPath();
-    armCtx.arc(jx, jy, r, 0, Math.PI * 2);
-    armCtx.fill();
-    armCtx.stroke();
-
-    armCtx.fillStyle = '#4C9AFF';
-    armCtx.beginPath();
-    armCtx.arc(jx, jy, 2.4, 0, Math.PI * 2);
-    armCtx.fill();
-  }
-
-  // Target crosshair (20px) + thin dashed line to tip
-  armCtx.strokeStyle = 'rgba(154, 165, 177, 0.45)';
-  armCtx.lineWidth = 1;
-  armCtx.setLineDash([3, 3]);
-  armCtx.beginPath();
-  armCtx.moveTo(tipX, tipY);
-  armCtx.lineTo(tx, ty);
-  armCtx.stroke();
-  armCtx.setLineDash([]);
-
-  armCtx.strokeStyle = '#3DB77A';
-  armCtx.lineWidth = 1.5;
-  armCtx.beginPath();
-  armCtx.arc(tx, ty, 6.5, 0, Math.PI * 2);
-  armCtx.moveTo(tx - 10, ty); armCtx.lineTo(tx + 10, ty);
-  armCtx.moveTo(tx, ty - 10); armCtx.lineTo(tx, ty + 10);
-  armCtx.stroke();
-
-  // 1-second ring pulse on tool tip during safety override (no floating pill)
-  const nowMs = performance.now();
-  if (nowMs < overridePulseUntil) {
-    const progress = prefersReducedMotion ? 0.5 : ((nowMs - overridePulseStart) % 1000) / 1000;
-    const ringR = 8 + progress * 16;
-    const alpha = Math.max(0.15, 1 - progress);
-    armCtx.strokeStyle = `rgba(229, 72, 77, ${alpha.toFixed(2)})`;
-    armCtx.lineWidth = 2;
-    armCtx.beginPath();
-    armCtx.arc(tipX, tipY, ringR, 0, Math.PI * 2);
-    armCtx.stroke();
-  }
-
-  // Tool tip: brand blue, red when risk > 75% or disconnected
-  const highRisk = (t.ai_risk_score || 0) > 0.75 || !t.sensor_connected;
-  armCtx.fillStyle = highRisk ? '#E5484D' : '#4C9AFF';
-  armCtx.beginPath();
-  armCtx.arc(tipX, tipY, 5.5, 0, Math.PI * 2);
-  armCtx.fill();
-  armCtx.strokeStyle = '#E8ECF1';
-  armCtx.lineWidth = 1.5;
-  armCtx.stroke();
+  armCtx.restore(); // End plot area clip
 
   armCtx.restore();
 }
@@ -920,6 +972,10 @@ function updateUI(t) {
   setSwitchState(btnRtToggle, !!t.rt_enabled);
   setSwitchState(btnStorm, !!t.ai_storm_active, !!t.ai_storm_active);
 
+  const isSpikeOn = (t.extra_force_n || 0) > 0.1;
+  btnSpike.textContent = isSpikeOn ? 'Clear Force Spike' : 'Force Spike (6.0 N)';
+  btnSpike.classList.toggle('active', isSpikeOn);
+
   // HUD bars (bottom-left): exact values & threshold colors
   const forceN = t.force_n || 0;
   const forcePct = Math.min(100, (forceN / 6.0) * 100);
@@ -995,8 +1051,10 @@ function updateUI(t) {
     }
   }
 
-  if (spikeActive || t.safety_mode === 3) {
+  if (isSpikeOn || t.safety_mode === 3) {
     stepResult3.textContent = `RESULT: Force ${forceN.toFixed(2)} N > 4.50 N → ${modeName}`;
+  } else if (t.safety_mode === 0 && stepResult3.textContent.includes('SAFETY OVERRIDE')) {
+    stepResult3.textContent = `RESULT: Cleared → ${modeName} (${forceN.toFixed(2)} N)`;
   }
 
   const tf = getArmTransform(armSize.w, armSize.h);
@@ -1036,3 +1094,7 @@ es.addEventListener('telemetry', (e) => {
   connText.textContent = 'QNX 8.0 · QEMU LIVE';
   updateUI(JSON.parse(e.data));
 });
+es.onerror = () => {
+  connPill.className = 'chip offline';
+  connText.textContent = 'BRIDGE · RECONNECTING';
+};

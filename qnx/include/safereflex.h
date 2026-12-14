@@ -203,6 +203,7 @@ typedef struct {
     float    target_x;
     float    target_y;
     float    force_n;
+    float    extra_force_n;
     float    proximity_mm;
     float    obstacle_x;
     float    obstacle_y;

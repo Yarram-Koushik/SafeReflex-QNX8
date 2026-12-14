@@ -210,7 +210,7 @@ static void *telemetry_client_thread(void *arg) {
             "\"sensor_connected\":%u,\"actuator_connected\":%u,\"safety_mode\":%u,"
             "\"theta1\":%.4f,\"theta2\":%.4f,\"tip_x\":%.2f,\"tip_y\":%.2f,"
             "\"target_x\":%.2f,\"target_y\":%.2f,"
-            "\"force_n\":%.3f,\"proximity_mm\":%.2f,"
+            "\"force_n\":%.3f,\"extra_force_n\":%.3f,\"proximity_mm\":%.2f,"
             "\"obstacle_x\":%.2f,\"obstacle_y\":%.2f,\"obstacle_r\":%.2f,"
             "\"obstacle_active\":%u,\"auto_patrol\":%u,"
             "\"ai_risk_score\":%.3f,\"ai_pred_force_n\":%.3f,"
@@ -236,7 +236,7 @@ static void *telemetry_client_thread(void *arg) {
             tel.sensor_connected, tel.actuator_connected, tel.safety_mode,
             tel.theta1, tel.theta2, tel.tip_x, tel.tip_y,
             tel.target_x, tel.target_y,
-            tel.force_n, tel.proximity_mm,
+            tel.force_n, tel.extra_force_n, tel.proximity_mm,
             tel.obstacle_x, tel.obstacle_y, tel.obstacle_r,
             tel.obstacle_active, tel.auto_patrol,
             tel.ai_risk_score, tel.ai_pred_force_n,
